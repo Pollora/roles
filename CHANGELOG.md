@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `Role::restoreHooks()` hooks the facade into WordPress again after something put WordPress's hooks back to an earlier state, such as a test suite between two tests. The facade hooks itself once per process, so those hooks did not come back. Declarations are kept and nothing is hooked twice. Nothing changes unless you call it.
+
 ### Changed
 
 - Development only, nothing to do on a project: require the Patchwork commit that fixes directory iteration (antecedent/patchwork#235) until it is released, so a mutation score is not computed from broken test runs.
