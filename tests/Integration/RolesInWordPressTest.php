@@ -202,3 +202,17 @@ it('lets a role granted a post type edit the posts of other authors, and no one 
         unregister_post_type('event');
     }
 });
+
+it('hands the declared roles to WordPress again once its hooks were put back to before the declaration', function (): void {
+    $before = array_map(static fn (WP_Hook $hook): WP_Hook => clone $hook, $GLOBALS['wp_filter']);
+    Role::make('wpint_usher', 'Integration usher')->grants('read');
+    $GLOBALS['wp_filter'] = $before;
+
+    expect((new WP_Roles)->is_role('wpint_usher'))->toBeFalse();
+
+    Role::restoreHooks();
+    Role::restoreHooks();
+
+    expect((new WP_Roles)->is_role('wpint_usher'))->toBeTrue()
+        ->and(count($GLOBALS['wp_filter']['wp_roles_init']->callbacks[1]))->toBe(1);
+});
