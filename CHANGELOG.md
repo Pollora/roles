@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.4] - 2026-12-07
+
 ### Added
 
 - `Role::restoreHooks()` hooks the facade into WordPress again after something put WordPress's hooks back to an earlier state, such as a test suite between two tests. The facade hooks itself once per process, so those hooks did not come back. Declarations are kept and nothing is hooked twice. Nothing changes unless you call it.
