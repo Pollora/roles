@@ -104,6 +104,18 @@ Declarations are read before WordPress loads its roles, so run the engine early.
 
 ## Testing
 
+A suite that puts WordPress's hooks back after each test removes those the `Role` facade added, and the facade adds them only once per process. Call this after the hooks were put back:
+
+```php
+use Pollora\Role\Role;
+
+Role::restoreHooks();
+```
+
+Declared roles are kept and nothing is hooked twice. It covers the `Role` facade only, not the wiring you write yourself as shown above.
+
+To run the tests of this package:
+
 ```bash
 composer test   # unit tests, PHPStan, Pint
 ```

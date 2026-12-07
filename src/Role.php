@@ -45,6 +45,10 @@ final class Role
 
     private static ?RoleDeclarer $declarer = null;
 
+    private static ?WordPressRoleLabelTranslator $translator = null;
+
+    private static ?WordPressLateRefresh $lateRefresh = null;
+
     /**
      * Declares a role.
      */
@@ -88,6 +92,18 @@ final class Role
     }
 
     /**
+     * Hooks the facade into WordPress again, after something put WordPress's hooks back to an earlier state: a test suite between two tests.
+     *
+     * The facade hooks itself once per process, so without this call hooks removed that way never come back.
+     * Declarations are kept. Nothing is hooked twice, and nothing at all when no call built the registry.
+     */
+    public static function restoreHooks(): void
+    {
+        self::hook();
+        self::$lateRefresh?->restoreHooks();
+    }
+
+    /**
      * Forget everything: the registry and its declarations. For tests.
      */
     public static function reset(): void
@@ -96,6 +112,8 @@ final class Role
         self::$injector = null;
         self::$logger = null;
         self::$declarer = null;
+        self::$translator = null;
+        self::$lateRefresh = null;
     }
 
     private static function declarer(): RoleDeclarer
@@ -111,14 +129,29 @@ final class Role
         $owners = new CapabilityOwnerReader;
         $registry = new RoleRegistry($owners, new PostTypeCapabilityMap, new RoleDefinitionBuilder($owners, $superRoles));
         self::$injector = new WordPressRoleInjector($registry, new RoleCompiler, $superRoles, self::$logger);
+        $injector = self::$injector;
+
+        self::$translator = new WordPressRoleLabelTranslator($registry);
+        self::hook();
+
+        self::$lateRefresh = new WordPressLateRefresh($injector);
+        self::$declarer = new RoleDeclarer($registry, self::$lateRefresh->__invoke(...));
+
+        return $registry;
+    }
+
+    /**
+     * WordPress keys these callbacks by object and method: hooking them again adds nothing.
+     */
+    private static function hook(): void
+    {
+        if (! self::$injector instanceof WordPressRoleInjector || ! self::$translator instanceof WordPressRoleLabelTranslator) {
+            return;
+        }
 
         // Early priority: listeners after it see the roles as the code declares them.
         \add_action('wp_roles_init', [self::$injector, 'inject'], 1);
         \add_action('init', [self::$injector, 'reportWarnings'], PHP_INT_MAX);
-        \add_filter('gettext_with_context_default', [new WordPressRoleLabelTranslator($registry), 'translate'], 10, 3);
-
-        self::$declarer = new RoleDeclarer($registry, (new WordPressLateRefresh(self::$injector))->__invoke(...));
-
-        return $registry;
+        \add_filter('gettext_with_context_default', [self::$translator, 'translate'], 10, 3);
     }
 }

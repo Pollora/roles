@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Pollora\Role\Infrastructure\Adapters;
 
+use Closure;
 use WP_Roles;
 
 /**
@@ -14,13 +15,16 @@ use WP_Roles;
  */
 final class WordPressLateRefresh
 {
-    private bool $scheduled = false;
+    /**
+     * @var array{string, Closure}|null The hook the refresh waits on and its callback, null when none is waiting
+     */
+    private ?array $pending = null;
 
     public function __construct(private readonly WordPressRoleInjector $injector) {}
 
     public function __invoke(): void
     {
-        if ($this->scheduled || ! ($GLOBALS['wp_roles'] ?? null) instanceof WP_Roles) {
+        if ($this->pending !== null || ! ($GLOBALS['wp_roles'] ?? null) instanceof WP_Roles) {
             return;
         }
 
@@ -34,10 +38,26 @@ final class WordPressLateRefresh
             return;
         }
 
-        $this->scheduled = true;
-        \add_action($hook, function (): void {
-            $this->scheduled = false;
+        $refresh = function (): void {
+            $this->pending = null;
             $this->injector->refresh();
-        }, 0);
+        };
+        $this->pending = [$hook, $refresh];
+        \add_action($hook, $refresh, 0);
+    }
+
+    /**
+     * Schedules again a refresh that is waiting but no longer hooked. When its moment has passed, the next declaration schedules one.
+     *
+     * @internal Called by Role::restoreHooks()
+     */
+    public function restoreHooks(): void
+    {
+        if ($this->pending === null || \has_action(...$this->pending) !== false) {
+            return;
+        }
+
+        $this->pending = null;
+        $this();
     }
 }
